@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Swipe Vocab Card</title>
+    <style>
+        body { font-family: 'Kanit', sans-serif; background: #f0f2f5; display: flex; flex-direction: column; align-items: center; min-height: 100vh; margin: 0; }
+        nav { background: #007bff; width: 100%; padding: 10px 0; text-align: center; }
+        nav button { background: white; color: #007bff; border: none; padding: 10px 20px; border-radius: 20px; cursor: pointer; font-weight: bold; margin: 0 5px; }
+        
+        .page { display: none; width: 100%; max-width: 400px; padding: 20px; text-align: center; }
+        .active { display: block; }
+
+        /* หน้าเพิ่มคำศัพท์ */
+        .input-group { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        input { width: 90%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; }
+        .add-btn { background: #28a745; color: white; width: 100%; border: none; padding: 12px; border-radius: 8px; cursor: pointer; }
+
+        /* หน้า Flashcard */
+        .card-container { position: relative; height: 300px; margin-top: 50px; }
+        .card { width: 300px; height: 200px; background: white; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: bold; box-shadow: 0 10px 20px rgba(0,0,0,0.1); margin: 0 auto; transition: transform 0.5s, opacity 0.5s, background 0.3s; cursor: pointer; }
+        .card.reveal { background: #d4edda; color: #155724; }
+        
+        .swipe-controls { display: flex; justify-content: space-between; width: 300px; margin: 30px auto; }
+        .btn-swipe { width: 70px; height: 70px; border-radius: 50%; border: none; color: white; font-size: 24px; cursor: pointer; box-shadow: 0 4px 8px rgba(0,0,0,0.2); }
+        .btn-left { background: #dc3545; } /* ไม่รู้ */
+        .btn-right { background: #28a745; } /* รู้แล้ว */
+        
+        .stats { color: #666; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <button onclick="showPage('addPage')">➕ เพิ่มคำศัพท์</button>
+        <button onclick="showPage('cardPage')">🎴 ฝึกจำศัพท์</button>
+    </nav>
+
+    <div id="addPage" class="page active">
+        <div class="input-group">
+            <h3>บันทึกคำศัพท์ใหม่</h3>
+            <input type="text" id="engInput" placeholder="คำศัพท์ (English)">
+            <input type="text" id="thInput" placeholder="คำแปล (Thai)">
+            <button class="add-btn" onclick="addWord()">บันทึกข้อมูล</button>
+        </div>
+        <div class="stats" id="totalWords">คลังคำศัพท์ว่างเปล่า</div>
+    </div>
+
+    <div id="cardPage" class="page">
+        <div class="card-container">
+            <div id="mainCard" class="card" onclick="flipCard()">เพิ่มคำศัพท์ก่อน!</div>
+        </div>
+        
+        <div class="swipe-controls">
+            <button class="btn-swipe btn-left" onclick="swipe('left')">✘</button>
+            <button class="btn-swipe btn-right" onclick="swipe('right')">✔</button>
+        </div>
+        <p id="hint">กดที่การ์ดเพื่อดูคำแปล หรือกดปุ่มปัด</p>
+    </div>
+
+    <script>
+        let words = JSON.parse(localStorage.getItem('swipeVocab')) || [];
+        let currentIndex = 0;
+        let isRevealed = false;
+
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            if(pageId === 'cardPage') loadCard();
+        }
+
+        function addWord() {
+            const eng = document.getElementById('engInput').value.trim();
+            const th = document.getElementById('thInput').value.trim();
+            if (eng && th) {
+                words.push({ eng, th });
+                localStorage.setItem('swipeVocab', JSON.stringify(words));
+                document.getElementById('engInput').value = '';
+                document.getElementById('thInput').value = '';
+                updateStats();
+                alert("บันทึกสำเร็จ!");
+            }
+        }
+
+        function updateStats() {
+            document.getElementById('totalWords').innerText = `มีคำศัพท์ในคลัง ${words.length} คำ`;
+        }
+
+        function loadCard() {
+            const card = document.getElementById('mainCard');
+            if (words.length === 0) {
+                card.innerText = "ยังไม่มีคำศัพท์";
+                return;
+            }
+            card.innerText = words[currentIndex].eng;
+            card.style.transform = "translateX(0) rotate(0)";
+            card.style.opacity = "1";
+            card.classList.remove('reveal');
+            isRevealed = false;
+        }
+
+        function flipCard() {
+            if (words.length === 0) return;
+            const card = document.getElementById('mainCard');
+            isRevealed = !isRevealed;
+            card.innerText = isRevealed ? words[currentIndex].th : words[currentIndex].eng;
+            card.classList.toggle('reveal');
+        }
+
+        function swipe(direction) {
+            if (words.length === 0) return;
+            const card = document.getElementById('mainCard');
+            
+            if (direction === 'left') {
+                // ปัดซ้าย = ไม่รู้ (สีแดง)
+                card.style.transform = "translateX(-150px) rotate(-20deg)";
+            } else {
+                // ปัดขวา = รู้แล้ว (สีเขียว + เปิดคำแปลก่อนไป)
+                card.innerText = words[currentIndex].th;
+                card.classList.add('reveal');
+                card.style.transform = "translateX(150px) rotate(20deg)";
+            }
+            
+            card.style.opacity = "0";
+
+            setTimeout(() => {
+                currentIndex = (currentIndex + 1) % words.length;
+                loadCard();
+            }, 500);
+        }
+
+        updateStats();
+    </script>
+</body>
+</html>
